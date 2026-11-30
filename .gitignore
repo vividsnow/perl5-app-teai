@@ -1,0 +1,12 @@
+docs/
+research_notes/
+reports/
+.pcg/
+Makefile
+Makefile.old
+MYMETA.*
+blib/
+pm_to_blib
+*.tar.gz
+MANIFEST.bak
+.superpowers/

@@ -1,0 +1,37 @@
+name: test
+on: [push, pull_request]
+env:
+  NATS_VERSION: v2.15.1
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        perl: ['5.36', 'latest']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shogo82148/actions-setup-perl@v1
+        with:
+          perl-version: ${{ matrix.perl }}
+      - name: nats-server
+        run: |
+          curl -fsSL -o nats.tgz "https://github.com/nats-io/nats-server/releases/download/${NATS_VERSION}/nats-server-${NATS_VERSION}-linux-amd64.tar.gz"
+          tar -xzf nats.tgz --strip-components=1 -C "$RUNNER_TEMP" "nats-server-${NATS_VERSION}-linux-amd64/nats-server"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - run: nats-server --version
+      - run: cpanm --notest --with-recommends --installdeps .
+      - run: perl Makefile.PL && make
+      - name: test
+        run: |
+          make test TEST_VERBOSE=1 2>&1 | tee test.log
+          test "${PIPESTATUS[0]}" -eq 0 &&
+            ! grep -qi 'skipped:.*nats' test.log &&
+            ! grep -q 'no nats-server' test.log &&
+            ! grep -q 'no Feersum' test.log &&
+            awk '
+              /^t\/[^[:space:]]+\.t[[:space:]]/ { tls_test = ($1 == "t/34-tls.t") }
+              tls_test && /^ok [0-9]+ / { ran = 1 }
+              END { exit !ran }
+            ' test.log
+        shell: bash
